@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/screens/academic_form.dart';
+import 'package:myportofolio_mobile/screens/academic_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -42,6 +44,19 @@ class ItemCard extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const ProjectFormPage()),
+            );
+          } else if (item.name == "Lihat Akademik") {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const AcademicListScreen(),
+              ),
+            );
+          } else if (item.name == "Tambah Akademik") {
+            if (!await ensureLoggedIn(context) || !context.mounted) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const AcademicFormPage()),
             );
           } else if (item.name == "Logout") {
             await context.read<AuthState>().logout();

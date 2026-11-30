@@ -1,6 +1,13 @@
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/academic.dart';
+import 'package:myportofolio_mobile/screens/academic_list_screen.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class AcademicFormPage extends StatefulWidget {
   const AcademicFormPage({super.key});
@@ -20,6 +27,7 @@ class _AcademicFormPageState extends State<AcademicFormPage> {
   final _orderController = TextEditingController();
 
   bool _isOngoing = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -149,17 +157,91 @@ class _AcademicFormPageState extends State<AcademicFormPage> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!await ensureLoggedIn(context) || !mounted) return;
+    final token = context.read<AuthState>().token;
+    if (token == null) return;
 
     final institution = _institutionController.text.trim();
     final period =
         '${_startYearController.text} - ${_isOngoing ? 'Present' : _endYearController.text}';
     final description = _descriptionController.text.trim();
     final logoUrl = _logoUrlController.text.trim();
-    final order = _orderController.text.trim();
+    final order = int.parse(_orderController.text.trim());
 
-    showDialog(
+    setState(() => _isSubmitting = true);
+    try {
+      await context.read<ApiClient>().createAcademic(
+        Academic(
+          institution: institution,
+          period: period,
+          description: description,
+          image: logoUrl.isEmpty ? null : logoUrl,
+          order: order,
+        ),
+        token: token,
+      );
+      if (!mounted) return;
+      final viewList = await _showSuccessDialog(
+        institution: institution,
+        period: period,
+        description: description,
+        logoUrl: logoUrl,
+        order: order,
+      );
+      if (!mounted) return;
+      if (viewList ?? false) {
+        // A fresh list screen fetches again, so the new entry shows up.
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AcademicListScreen()),
+        );
+      } else {
+        _resetForm();
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 401) {
+        await context.read<AuthState>().logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Session expired. Please log in again.'),
+          ),
+        );
+        await ensureLoggedIn(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not save academic record (HTTP ${error.statusCode}): '
+              '${error.message}',
+            ),
+          ),
+        );
+      }
+    } on http.ClientException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cannot reach the server. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  /// Returns `true` when the user chooses to open the academic list.
+  Future<bool?> _showSuccessDialog({
+    required String institution,
+    required String period,
+    required String description,
+    required String logoUrl,
+    required int order,
+  }) {
+    return showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -183,10 +265,11 @@ class _AcademicFormPageState extends State<AcademicFormPage> {
           actions: [
             TextButton(
               child: const Text('Tutup'),
-              onPressed: () {
-                Navigator.pop(context);
-                _resetForm();
-              },
+              onPressed: () => Navigator.pop(context, false),
+            ),
+            TextButton(
+              child: const Text('Lihat Daftar'),
+              onPressed: () => Navigator.pop(context, true),
             ),
           ],
         );
@@ -322,8 +405,14 @@ class _AcademicFormPageState extends State<AcademicFormPage> {
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
-                    onPressed: _submit,
-                    child: const Text('Simpan'),
+                    onPressed: _isSubmitting ? null : _submit,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Simpan'),
                   ),
                 ),
               ),

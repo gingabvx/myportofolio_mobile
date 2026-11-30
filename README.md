@@ -1,3 +1,5 @@
+[![CI](https://github.com/gingabvx/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/gingabvx/myportofolio_mobile/actions/workflows/main.yaml)
+
 Nama : Rama
 
 NPM : 2506606490
@@ -11,10 +13,14 @@ Untuk run proyek aplikasi mobile Flutter ini secara lokal, lakukan langkah-langk
 2. Buka terminal dan arahkan ke dalam root direktori proyek (`myportofolio_mobile`).
 3. Pastikan Flutter SDK sudah terinstal dan terdaftar di PATH, lalu cek dengan command: `flutter doctor`
 4. Unduh seluruh dependensi proyek dengan command: `flutter pub get`
-5. Cek kebersihan kode dengan command: `flutter analyze` (harus menampilkan "No issues found!")
-6. Jalankan aplikasi di Google Chrome dengan command: `flutter run -d chrome`
-7. Untuk menjalankan di Android Emulator atau perangkat fisik (USB Debugging aktif), pastikan perangkat terdeteksi lewat `flutter devices`, lalu jalankan: `flutter run`
-8. Saat aplikasi berjalan, tekan `r` di terminal untuk Hot Reload atau `R` untuk Hot Restart.
+5. Hasilkan berkas `*.g.dart` (model `@JsonSerializable`) dengan command: `dart run build_runner build --delete-conflicting-outputs`. Berkas `*.g.dart` sengaja di-`.gitignore`, jadi langkah ini wajib dijalankan setelah clone dan setiap kali model diubah.
+6. Siapkan backend Django: clone dan jalankan repositori backend (https://github.com/gingabvx/myportofolio) dengan `python manage.py runserver`, atau pakai backend yang sudah di-deploy di https://narendra-rama51-myportofolio.pws.cs.ui.ac.id. Operasi baca (daftar dan detail Projects serta Academic) bersifat publik, sedangkan operasi tulis memerlukan login (token) dengan akun pemilik portofolio.
+7. Cek kebersihan kode dengan command: `flutter analyze` (harus menampilkan "No issues found!") dan jalankan pengujian dengan `flutter test`
+8. Jalankan aplikasi di Google Chrome dengan command: `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000`
+9. Untuk menjalankan di Android Emulator atau perangkat fisik (USB Debugging aktif), pastikan perangkat terdeteksi lewat `flutter devices`, lalu jalankan: `flutter run` (default memakai `http://10.0.2.2:8000`, yaitu localhost komputer dari emulator). Untuk memakai backend yang sudah di-deploy: `flutter run --dart-define=API_BASE_URL=https://narendra-rama51-myportofolio.pws.cs.ui.ac.id`
+10. Saat aplikasi berjalan, tekan `r` di terminal untuk Hot Reload atau `R` untuk Hot Restart.
+
+CI/CD: workflow GitHub Actions (`.github/workflows/main.yaml`) menjalankan `very_good_workflows` lalu membangun APK release yang bisa diunduh sebagai artefak `app-release-apk`. Alamat backend pada APK diambil dari variabel repositori `API_BASE_URL` (Settings > Secrets and variables > Actions > Variables) dan memakai URL backend yang sudah di-deploy jika variabel itu belum diisi.
 
 ### Tugas 7
 
@@ -69,3 +75,17 @@ https://claude.ai/share/044cf670-3a92-4bc6-a097-09955270dcf0
 
 #### Disclosure AI
 Saya menggunakan claude untuk membantu saya dalam pengerjaan tugas 8 ini. Claude membantu dalam pembuatan step-by-step general apa yang harus saya lakukan untuk mengintegrasi form dari web ke mobile app. Selain itu, Claude juga memberikan syntax2/logic baru yang akan saya gunakan (validator baru, showDatePicker(), readOnly: true + onTap, dll). 
+
+### Tugas 9
+
+1. @JsonSerializable(fieldRename: FieldRename.snake) membantu menyamakan nama field Dart dengan key dari Django REST Framework, seperti starCount menjadi star_count. Field server seperti id dan jumlah bintang juga tidak ikut dikirim saat POST. Dengan begitu, model Academic mengurangi risiko salah menulis key yang baru ketahuan saat aplikasi berjalan.
+
+2. Future daftar akademik disimpan di initState() supaya Flutter tidak mengirim request baru setiap kali halaman di-build ulang. Kalau request gagal, ApiException membawa status dan pesan error, jadi aplikasi bisa membedakan masalah seperti token tidak valid dan server yang tidak bisa diakses.
+
+3. Aplikasi Flutter memakai TokenAuthentication dengan mengirim token lewat header Authorization. Sementara itu, SessionAuthentication tetap dipakai untuk halaman web Django yang menggunakan cookie dan CSRF. Jadi, aplikasi mobile dan web bisa memakai cara autentikasi yang sesuai.
+
+4. Workflow CI menjalankan pembuatan file hasil build_runner, format, analisis, dan test sebelum membangun APK. File *.g.dart tidak disimpan di Git karena bisa dibuat ulang dari model. APK dibuat setelah pemeriksaan berhasil, lalu diunggah sebagai artefak yang bisa diunduh.
+
+#### Disclosure AI
+Saya menggunakan claude untuk membantu saya dalam pengerjaan tugas 9 ini. Claude membantu dalam pembuatan step-by-step general apa yang harus saya lakukan untuk menyamai apa yang sudah saya buat di tutorial dengan model Academid di django yang belum di implement di mobile app saya. 
+https://claude.ai/share/7936d51b-0d60-4b7f-991d-a4bf2ca60b41
